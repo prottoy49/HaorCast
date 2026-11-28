@@ -1,0 +1,47 @@
+# Production requirements for Render deployment
+# CPU-only PyTorch (Render free tier doesn't have GPU)
+
+# PyTorch CPU version
+torch==2.5.1
+torchvision==0.20.1
+
+# Web Framework
+fastapi==0.115.0
+uvicorn[standard]==0.32.0
+python-multipart==0.0.12
+
+# Computer Vision
+opencv-python-headless==4.10.0.84
+pillow==11.0.0
+matplotlib==3.9.3
+
+# Deep Learning
+segmentation-models-pytorch==0.5.0
+timm==1.0.30
+safetensors==0.8.0
+
+# Scientific Computing
+numpy==1.26.4
+scipy==1.14.1
+scikit-learn==1.5.2
+
+# Google Earth Engine
+earthengine-api==1.7.53
+google-api-python-client==2.202.0
+google-auth==2.35.0
+google-auth-httplib2==0.2.0
+
+# HTTP / Networking
+requests==2.32.3
+httpx==0.28.1
+
+# Utilities
+PyYAML==6.0.2
+tqdm==4.67.1
+python-dateutil==2.9.0.post0
+
+# Pydantic
+pydantic==2.10.3
+
+# Image Processing
+albumentations==2.0.8

@@ -1,0 +1,20 @@
+# Render.com Deployment Configuration
+# This file is optional but helps document the setup
+
+service:
+  type: web
+  env: python
+  buildCommand: bash build.sh
+  startCommand: bash start.sh
+  envVars:
+    - key: PYTHON_VERSION
+      value: 3.12.6
+    - key: EE_PROJECT
+      sync: false
+      description: "Google Earth Engine Project ID"
+    - key: GOOGLE_APPLICATION_CREDENTIALS
+      sync: false
+      description: "Path to GEE service account JSON (if using service account)"
+
+# Note: Actual configuration is done via Render dashboard
+# This file is for reference only
