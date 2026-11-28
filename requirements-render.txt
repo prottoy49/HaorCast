@@ -28,7 +28,7 @@ scikit-learn==1.5.2
 # Google Earth Engine
 earthengine-api==1.7.53
 google-api-python-client==2.202.0
-google-auth==2.35.0
+google-auth>=2.59.1
 google-auth-httplib2==0.2.0
 
 # HTTP / Networking
