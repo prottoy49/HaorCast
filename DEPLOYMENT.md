@@ -72,8 +72,8 @@ Click **"Advanced"** and add these environment variables:
 
 **Option A: Service Account (Recommended for Production)**
 
-1. Create a GEE service account in [Google Cloud Console](https://console.cloud.google.com)
-2. Download the JSON key file
+1. In [Google Cloud Console](https://console.cloud.google.com), enable the Earth Engine API for the project and create a service account.
+2. Ensure the service account is registered/authorized to use Earth Engine for that project, then download its JSON key file.
 3. In Render, go to **"Environment"** → **"Secret Files"**
 4. Add secret file:
    - **Filename**: `earth-engine-service-account.json`
@@ -81,10 +81,9 @@ Click **"Advanced"** and add these environment variables:
 5. Add environment variable:
    - **Key**: `GOOGLE_APPLICATION_CREDENTIALS`
    - **Value**: `/etc/secrets/earth-engine-service-account.json`
+6. Set `EE_PROJECT` to the Google Cloud project ID used for Earth Engine.
 
-**Option B: Manual Authentication (Development)**
-
-You'll need to authenticate manually after first deployment via Render Shell.
+Do not run interactive `earthengine authenticate` on Render. It requires a browser-based user login and its local credentials are not a durable deployment secret. For local development, use your normal Earth Engine user authentication.
 
 ## 🎯 Step 3: Deploy
 
@@ -155,15 +154,7 @@ Your app is now live! 🎉
 
 ### Earth Engine Authentication Fails
 
-```bash
-# Option 1: Use service account (recommended)
-# Add service account JSON as secret file
-
-# Option 2: Manual authentication via Shell
-# 1. Go to service → "Shell" tab
-# 2. Run: earthengine authenticate
-# 3. Follow the prompts
-```
+Check that the Render Secret File exists at `/etc/secrets/earth-engine-service-account.json`, that `GOOGLE_APPLICATION_CREDENTIALS` points to it, and that `EE_PROJECT` is the project where the Earth Engine API is enabled and the service account is authorized.
 
 ### Model Files Too Large
 

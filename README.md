@@ -214,7 +214,8 @@ HaorCast can be deployed to [Render](https://render.com) with automatic Git inte
 
 3. **Configure Environment Variables**
    - `EE_PROJECT`: Your Google Earth Engine project ID
-   - `GOOGLE_APPLICATION_CREDENTIALS`: Path to service account JSON
+   - Add the service-account JSON in Render **Environment → Secret Files** as `earth-engine-service-account.json`
+   - `GOOGLE_APPLICATION_CREDENTIALS`: `/etc/secrets/earth-engine-service-account.json`
 
 4. **Deploy**
    - Click "Create Web Service"

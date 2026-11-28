@@ -52,7 +52,17 @@ _EE_INITIALIZED = False
 def init_ee(project_id):
     global _EE_INITIALIZED
     if not _EE_INITIALIZED:
-        ee.Initialize(project=project_id)
+        credentials_path = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS")
+        if credentials_path:
+            if not os.path.isfile(credentials_path):
+                raise FileNotFoundError(
+                    "Google Earth Engine credentials file was not found at "
+                    f"{credentials_path!r}. Configure it as a Render Secret File."
+                )
+            credentials = ee.ServiceAccountCredentials(key_file=credentials_path)
+            ee.Initialize(credentials=credentials, project=project_id)
+        else:
+            ee.Initialize(project=project_id)
         _EE_INITIALIZED = True
 
 
