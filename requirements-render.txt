@@ -1,9 +1,9 @@
 # Production requirements for Render deployment
 # CPU-only PyTorch (Render free tier doesn't have GPU)
 
-# PyTorch CPU version
-torch==2.5.1
-torchvision==0.20.1
+# PyTorch CPU version - using latest available
+torch>=2.0.0
+torchvision>=0.15.0
 
 # Web Framework
 fastapi==0.115.0
