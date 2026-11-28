@@ -125,6 +125,11 @@ def haors():
     return HAORS
 
 
+@app.get("/healthz")
+def healthz():
+    return {"status": "ok"}
+
+
 @app.post("/api/analyze")
 def analyze(r: Req):
     jid = uuid.uuid4().hex[:10]
