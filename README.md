@@ -123,19 +123,21 @@ pip install -r requirements.txt
 
 ### 4. Authenticate Google Earth Engine
 
+Create a local environment file from the safe template:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Set `EE_PROJECT` in `.env`. Keep `.env` and all credential JSON files private; the repository ignores `.env` and the `secrets/` directory. For local development, authenticate your personal account:
+
 ```bash
 earthengine authenticate
 ```
 
 Follow the prompts to authorize Earth Engine access.
 
-### 5. Configure Earth Engine Project
-
-Edit `central_inference.py` and set your Earth Engine project ID:
-
-```python
-EE_PROJECT = "your-project-id"  # Replace with your GEE project
-```
+For local service-account authentication instead, place the JSON key at `secrets/earth-engine-service-account.json` and uncomment `GOOGLE_APPLICATION_CREDENTIALS` in `.env`. Never commit the key.
 
 ## 💻 Usage
 

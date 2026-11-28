@@ -87,6 +87,8 @@ Alternatively, set the Render environment variable `EE_SERVICE_ACCOUNT_JSON` to 
 
 Do not run interactive `earthengine authenticate` on Render. It requires a browser-based user login and its local credentials are not a durable deployment secret. For local development, use your normal Earth Engine user authentication.
 
+For local configuration, copy [`.env.example`](.env.example) to `.env` and set `EE_PROJECT`. `.env` is ignored by Git; keep local service-account keys under the ignored `secrets/` directory.
+
 ## 🎯 Step 3: Deploy
 
 1. Click **"Create Web Service"**

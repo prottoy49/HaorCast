@@ -49,10 +49,13 @@ central_result/
 
 # Environment variables and secrets
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+secrets/
 credentials.json
-service-account-*.json
+*service-account*.json
+*.pem
+*.key
 vocal-gist-514306-v4-c4447c218705.json
 
 # Logs
