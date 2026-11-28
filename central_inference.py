@@ -28,7 +28,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CENTRAL_RESULT_DIR = os.path.join(BASE_DIR, "central_result")
 CENTRAL_BENCH_DIR = os.path.join(BASE_DIR, "central_benchmark")
 
-EE_PROJECT = "first-outlet-489215-f9"
+EE_PROJECT = "vocal-gist-514306-v4"
 ENCODER_NAME = "efficientnet-b3"
 NUM_CLASSES = 3
 

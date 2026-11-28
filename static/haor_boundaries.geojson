@@ -1,0 +1,165 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "tanguar",
+        "name": "Tanguar Haor",
+        "bn": "টাঙ্গুয়ার হাওর",
+        "district": "Sunamganj",
+        "area_km2": 100
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [91.00, 25.17],
+          [91.12, 25.17],
+          [91.12, 25.09],
+          [91.00, 25.09],
+          [91.00, 25.17]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "hakaluki",
+        "name": "Hakaluki Haor",
+        "bn": "হাকালুকি হাওর",
+        "district": "Moulvibazar",
+        "area_km2": 181
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [91.95, 24.68],
+          [92.10, 24.68],
+          [92.10, 24.58],
+          [91.95, 24.58],
+          [91.95, 24.68]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "dekhar",
+        "name": "Dekhar Haor",
+        "bn": "দেখার হাওর",
+        "district": "Sunamganj",
+        "area_km2": 40
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [90.96, 24.91],
+          [91.08, 24.91],
+          [91.08, 24.81],
+          [90.96, 24.81],
+          [90.96, 24.91]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "shanir",
+        "name": "Shanir Haor",
+        "bn": "শনির হাওর",
+        "district": "Sunamganj",
+        "area_km2": 35
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [91.36, 24.97],
+          [91.48, 24.97],
+          [91.48, 24.87],
+          [91.36, 24.87],
+          [91.36, 24.97]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "matian",
+        "name": "Matian Haor",
+        "bn": "মাটিয়ান হাওর",
+        "district": "Sunamganj",
+        "area_km2": 25
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [91.24, 24.85],
+          [91.36, 24.85],
+          [91.36, 24.75],
+          [91.24, 24.75],
+          [91.24, 24.85]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "kishor",
+        "name": "Kishoreganj Haor belt",
+        "bn": "কিশোরগঞ্জ হাওর",
+        "district": "Kishoreganj",
+        "area_km2": 150
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [90.85, 24.50],
+          [91.05, 24.50],
+          [91.05, 24.30],
+          [90.85, 24.30],
+          [90.85, 24.50]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "netro",
+        "name": "Netrokona Haor belt",
+        "bn": "নেত্রকোনা হাওর",
+        "district": "Netrokona",
+        "area_km2": 120
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [90.75, 24.85],
+          [90.95, 24.85],
+          [90.95, 24.65],
+          [90.75, 24.65],
+          [90.75, 24.85]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "hail",
+        "name": "Hail Haor",
+        "bn": "হাইল হাওর",
+        "district": "Moulvibazar",
+        "area_km2": 55
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [91.82, 24.62],
+          [91.98, 24.62],
+          [91.98, 24.52],
+          [91.82, 24.52],
+          [91.82, 24.62]
+        ]]
+      }
+    }
+  ]
+}

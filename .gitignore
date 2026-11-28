@@ -1,0 +1,93 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual Environments
+haorvenv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+.venv
+
+# IDE & Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+.copilot/
+
+# Python version management
+.python-version
+
+# Project-specific directories
+central_benchmark/
+central_result/
+
+# Model checkpoints and weights (if any)
+# *.pth - removed to allow committing model files
+*.pt
+*.h5
+*.ckpt
+*.weights
+
+# Data files
+*.csv
+*.xlsx
+*.pkl
+*.pickle
+
+# Jupyter Notebooks
+.ipynb_checkpoints/
+*.ipynb
+
+# Environment variables and secrets
+.env
+.env.local
+.env.*.local
+credentials.json
+service-account-*.json
+
+# Logs
+*.log
+logs/
+
+# OS
+Thumbs.db
+desktop.ini
+
+# Temporary files
+*.tmp
+*.temp
+.cache/
+
+# Static results (generated outputs)
+static/results/*.jpg
+static/results/*.png
+static/results/*.jpeg
+
+# Keep the results directory but ignore contents
+!static/results/.gitkeep
+
+# Distribution / packaging
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg

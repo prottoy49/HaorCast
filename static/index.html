@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HaorCast – Haor Water &amp; Flood Monitoring System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root{
+  --primary:#1e88e5;--primary-dark:#1565c0;--primary-light:#42a5f5;
+  --secondary:#26a69a;--secondary-dark:#00897b;
+  --ink:#1a2332;--ink-light:#2c3e50;--mute:#6b7280;--mute-light:#9ca3af;
+  --line:#e5e7eb;--line-dark:#d1d5db;
+  --bg:#f8fafc;--bg-alt:#ffffff;
+  --panel:#ffffff;--panel-shadow:0 4px 6px -1px rgba(0,0,0,.1),0 2px 4px -1px rgba(0,0,0,.06);
+  --head-gradient:linear-gradient(135deg,#1e3a8a 0%,#1e88e5 100%);
+  --river:#2563eb;--flood:#f59e0b;--floodtxt:#92400e;
+  --haor-fill:rgba(59,130,246,0.15);--haor-border:#3b82f6;
+  --accent:#0ea5e9;--success:#10b981;--warning:#f59e0b;--err:#ef4444;
+  --shadow-sm:0 1px 2px 0 rgba(0,0,0,.05);
+  --shadow-md:0 4px 6px -1px rgba(0,0,0,.1),0 2px 4px -1px rgba(0,0,0,.06);
+  --shadow-lg:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -2px rgba(0,0,0,.05);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  color:var(--ink);background:var(--bg);display:flex;flex-direction:column;font-size:15px;
+  line-height:1.6;-webkit-font-smoothing:antialiased
+}
+header{
+  background:var(--head-gradient);color:#fff;padding:16px 24px;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  box-shadow:var(--shadow-md);position:relative;z-index:1000
+}
+.header-left{display:flex;align-items:center;gap:16px}
+.logo{font-size:28px;color:#fff}
+.header-title h1{
+  margin:0;font-size:24px;font-weight:700;letter-spacing:-0.025em;
+  font-family:"Hind Siliguri","Inter",sans-serif
+}
+.header-title .subtitle{
+  font-size:13px;opacity:.85;margin-top:2px;
+  font-family:"Hind Siliguri",sans-serif;font-weight:400
+}
+.header-right{display:flex;gap:12px;align-items:center}
+.info-btn{
+  background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);
+  color:#fff;padding:8px 16px;border-radius:8px;cursor:pointer;
+  font-size:13px;font-weight:500;transition:all .2s;
+  display:flex;align-items:center;gap:6px
+}
+.info-btn:hover{background:rgba(255,255,255,0.25)}
+main{flex:1;display:flex;min-height:0;position:relative}
+#map{flex:1;min-width:0;position:relative}
+.map-controls{
+  position:absolute;top:16px;left:16px;z-index:1000;
+  display:flex;flex-direction:column;gap:8px
+}
+.map-btn{
+  background:var(--bg-alt);border:1px solid var(--line);
+  padding:10px;border-radius:8px;cursor:pointer;
+  box-shadow:var(--shadow-md);transition:all .2s;
+  color:var(--ink);font-size:16px;width:40px;height:40px;
+  display:flex;align-items:center;justify-content:center
+}
+.map-btn:hover{background:var(--primary);color:#fff;transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+aside{
+  width:440px;max-width:100%;background:var(--panel);
+  border-left:1px solid var(--line);overflow-y:auto;padding:24px;
+  box-shadow:var(--panel-shadow)
+}
+.panel-header{
+  display:flex;align-items:center;gap:12px;margin-bottom:8px
+}
+.panel-header i{font-size:24px;color:var(--primary)}
+h2{font-size:20px;margin:0;font-weight:700;color:var(--ink)}
+h3{
+  font-size:16px;margin:24px 0 12px;font-weight:600;
+  color:var(--ink-light);display:flex;align-items:center;gap:8px
+}
+h3 i{font-size:18px;color:var(--primary)}
+.sub{color:var(--mute);font-size:14px;margin:4px 0 16px;line-height:1.5}
+.info-card{
+  background:var(--bg);border:1px solid var(--line);
+  border-radius:10px;padding:14px;margin:12px 0;
+  display:flex;align-items:start;gap:12px
+}
+.info-card i{font-size:20px;color:var(--accent);margin-top:2px}
+.info-card-content{flex:1}
+.info-card-title{font-weight:600;color:var(--ink);margin-bottom:4px;font-size:14px}
+.info-card-text{font-size:13px;color:var(--mute);line-height:1.5}
+label{
+  display:block;font-size:13px;color:var(--ink-light);
+  margin:14px 0 6px;font-weight:500
+}
+select,input{
+  width:100%;padding:10px 12px;border:1px solid var(--line);
+  border-radius:8px;font:inherit;background:var(--bg-alt);
+  transition:all .2s;font-size:14px
+}
+select:hover,input:hover{border-color:var(--line-dark)}
+select:focus,input:focus{
+  outline:none;border-color:var(--primary);
+  box-shadow:0 0 0 3px rgba(30,136,229,0.1)
+}
+.row{display:flex;gap:10px}.row>*{flex:1}
+button.run{
+  margin-top:18px;width:100%;padding:14px;border:0;
+  border-radius:10px;background:var(--primary);color:#fff;
+  font:600 15px inherit;font-family:inherit;cursor:pointer;
+  transition:all .2s;box-shadow:var(--shadow-md);
+  display:flex;align-items:center;justify-content:center;gap:8px
+}
+button.run:hover{background:var(--primary-dark);transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+button.run:disabled{background:var(--mute-light);cursor:wait;transform:none}
+button.run i{font-size:16px}
+:focus-visible{outline:3px solid var(--primary-light);outline-offset:2px}
+.status{
+  margin-top:16px;font-size:14px;color:var(--mute);
+  padding:12px 14px;background:var(--bg);border-radius:8px;
+  border-left:4px solid var(--accent)
+}
+.status.err{color:var(--err);border-left-color:var(--err);background:#fef2f2}
+.bar{
+  height:6px;background:var(--line);border-radius:3px;
+  overflow:hidden;margin-top:10px
+}
+.bar i{
+  display:block;height:100%;width:35%;
+  background:var(--primary);animation:slide 1.3s ease-in-out infinite;
+  border-radius:3px
+}
+@keyframes slide{0%{margin-left:-35%}100%{margin-left:100%}}
+@media (prefers-reduced-motion:reduce){.bar i{animation:none;width:100%}}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+.tile{
+  border:1px solid var(--line);border-radius:10px;padding:14px 12px;
+  background:var(--bg-alt);transition:all .2s;position:relative;overflow:hidden
+}
+.tile:hover{transform:translateY(-2px);box-shadow:var(--shadow-md)}
+.tile::before{
+  content:"";position:absolute;top:0;left:0;right:0;
+  height:4px;background:var(--river)
+}
+.tile.f::before{background:var(--flood)}
+.tile.c::before{background:var(--success)}
+.tile b{display:block;font-size:22px;line-height:1.2;color:var(--ink);font-weight:700}
+.tile small{color:var(--mute);font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:.025em}
+.imgs{position:relative;margin:12px 0}
+.imgs img{
+  width:100%;border-radius:10px;border:1px solid var(--line);
+  display:block;box-shadow:var(--shadow-md);transition:all .2s
+}
+.imgs img:hover{box-shadow:var(--shadow-lg)}
+.tabs{display:flex;gap:8px;margin-bottom:10px}
+.tabs button{
+  flex:1;padding:10px;border:1px solid var(--line);
+  background:var(--bg-alt);border-radius:8px;font:inherit;
+  cursor:pointer;transition:all .2s;font-size:13px;font-weight:500
+}
+.tabs button:hover{background:var(--bg);border-color:var(--line-dark)}
+.tabs button[aria-pressed=true]{
+  background:var(--primary);color:#fff;border-color:var(--primary);
+  box-shadow:var(--shadow-sm)
+}
+.legend{
+  display:flex;gap:16px;font-size:13px;margin:10px 0;
+  padding:10px;background:var(--bg);border-radius:8px
+}
+.legend span{display:flex;align-items:center;gap:6px;font-weight:500}
+.legend i{
+  display:inline-block;width:14px;height:14px;
+  border-radius:3px;box-shadow:var(--shadow-sm)
+}
+table{
+  width:100%;border-collapse:collapse;font-size:13px;
+  background:var(--bg-alt);border-radius:8px;overflow:hidden
+}
+th,td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-weight:600;color:var(--ink-light);font-size:12px;text-transform:uppercase;letter-spacing:.025em}
+th:first-child,td:first-child{text-align:left}
+tr.pn td{font-weight:700;background:#fef3c7}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--bg)}
+.scroll{overflow-x:auto;border-radius:8px;margin:12px 0}
+.note{
+  font-size:13px;color:var(--mute);border-top:1px solid var(--line);
+  margin-top:20px;padding-top:14px;line-height:1.6;
+  background:var(--bg);padding:14px;border-radius:8px;
+  border-left:4px solid var(--warning)
+}
+a{color:var(--primary);text-decoration:none;font-weight:500}
+a:hover{text-decoration:underline}
+.haor-tip{
+  font-family:"Hind Siliguri",sans-serif;font-weight:600;
+  font-size:14px;padding:6px 10px
+}
+.leaflet-popup-content-wrapper{border-radius:10px;box-shadow:var(--shadow-lg)}
+.leaflet-popup-content{margin:14px;font-size:14px}
+@media (max-width:960px){
+  main{flex-direction:column}
+  #map{flex:none;height:50vh}
+  aside{width:100%;border-left:0;border-top:1px solid var(--line)}
+  .header-right{display:none}
+  .tiles{grid-template-columns:1fr}
+  header{padding:12px 16px}
+  .header-title h1{font-size:20px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-left">
+    <i class="fas fa-water logo"></i>
+    <div class="header-title">
+      <h1>HaorCast</h1>
+      <div class="subtitle">হাওর পানি ও বন্যা বিশ্লেষণ · Haor Water & Flood Monitoring System</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="info-btn" onclick="showInfo()">
+      <i class="fas fa-info-circle"></i> About
+    </button>
+  </div>
+</header>
+<main>
+  <div id="map" role="application" aria-label="Map of Bangladesh with haors"></div>
+  <aside id="panel" aria-live="polite">
+    <div class="panel-header">
+      <i class="fas fa-map-marked-alt"></i>
+      <h2>Select a Haor Region</h2>
+    </div>
+    <p class="sub">Click on a haor region (blue areas) on the map to analyze water extent and flood conditions.</p>
+    <div class="info-card">
+      <i class="fas fa-satellite"></i>
+      <div class="info-card-content">
+        <div class="info-card-title">Sentinel-1/2 Analysis</div>
+        <div class="info-card-text">Using multi-spectral satellite imagery and radar data for accurate water detection</div>
+      </div>
+    </div>
+    <div class="info-card">
+      <i class="fas fa-brain"></i>
+      <div class="info-card-content">
+        <div class="info-card-title">AI-Powered Detection</div>
+        <div class="info-card-text">7 deep learning models including PNet++ for precise flood extent mapping</div>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+const WINDOWS = [
+  ["2024 monsoon flood","2024-06-15","2024-08-25"],
+  ["2022 Sylhet/Sunamganj flood","2022-06-01","2022-08-15"],
+  ["Aug 2024 eastern flash flood","2024-08-18","2024-09-20"],
+  ["2025 monsoon","2025-06-15","2025-08-15"],
+  ["2025 dry (Boro) season","2025-01-15","2025-03-15"]];
+const $ = s => document.querySelector(s);
+const panel = $("#panel");
+let sel = null, pickMarker = null, haors = [], haorLayers = {};
+
+// Initialize map focused on Bangladesh haor region
+const map = L.map("map",{
+  zoomControl:false,
+  minZoom:7,
+  maxZoom:18
+}).setView([24.75, 91.0], 9);
+
+// Add zoom control to top-right
+L.control.zoom({position: 'topright'}).addTo(map);
+
+// Base layers
+const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
+  maxZoom:18,
+  attribution:"© OpenStreetMap"
+}).addTo(map);
+
+const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{
+  maxZoom:17,
+  attribution:"Esri World Imagery"
+});
+
+const topo = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{
+  maxZoom:17,
+  attribution:"© OpenTopoMap"
+});
+
+// Layer control
+L.control.layers({
+  "Street Map":osm,
+  "Satellite":sat,
+  "Topographic":topo
+},{},{position:'topright'}).addTo(map);
+
+// Training region box
+L.rectangle([[24.15,90.75],[25.10,91.55]],{
+  color:"#8b5cf6",
+  weight:2,
+  dashArray:"8 6",
+  fill:false,
+  opacity:0.7
+}).addTo(map).bindTooltip("Model Training Region",{permanent:false,sticky:true});
+
+// Load and display haor boundaries
+fetch("/static/haor_boundaries.geojson")
+  .then(r=>r.json())
+  .then(geojson=>{
+    geojson.features.forEach(feature=>{
+      const props = feature.properties;
+      const layer = L.geoJSON(feature,{
+        style: {
+          fillColor:"#3b82f6",
+          fillOpacity:0.2,
+          color:"#2563eb",
+          weight:3,
+          opacity:0.8
+        }
+      }).addTo(map);
+
+      // Hover effects
+      layer.on('mouseover',function(e){
+        e.target.setStyle({
+          fillOpacity:0.35,
+          weight:4
+        });
+      });
+      layer.on('mouseout',function(e){
+        e.target.setStyle({
+          fillOpacity:0.2,
+          weight:3
+        });
+      });
+
+      // Click handler
+      layer.on('click',function(e){
+        L.DomEvent.stopPropagation(e);
+        const center = layer.getBounds().getCenter();
+        choose({
+          id:props.id,
+          name:props.name,
+          bn:props.bn,
+          district:props.district,
+          lat:+center.lat.toFixed(4),
+          lon:+center.lng.toFixed(4),
+          area_km2:props.area_km2
+        });
+      });
+
+      // Tooltip
+      const tooltipContent = `<strong>${props.name}</strong><br>${props.bn}<br><small>${props.district} · ${props.area_km2} km²</small>`;
+      layer.bindTooltip(tooltipContent,{
+        className:"haor-tip",
+        direction:"top",
+        sticky:true
+      });
+
+      haorLayers[props.id] = layer;
+    });
+  });
+
+// Load haor center points from API
+fetch("/api/haors").then(r=>r.json()).then(list=>{
+  haors = list;
+});
+
+// Allow clicking anywhere for custom analysis
+map.on("click",e=>{
+  const lat=+e.latlng.lat.toFixed(4), lon=+e.latlng.lng.toFixed(4);
+  if(pickMarker) pickMarker.remove();
+  pickMarker=L.marker([lat,lon],{
+    icon:L.divIcon({
+      className:'custom-marker',
+      html:'<div style="background:#ef4444;width:12px;height:12px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.3)"></div>',
+      iconSize:[18,18],
+      iconAnchor:[9,9]
+    })
+  }).addTo(map);
+  choose({name:"Custom Location",bn:"কাস্টম অবস্থান",district:"",lat,lon});
+});
+
+function showInfo(){
+  alert("HaorCast - Haor Water & Flood Monitoring System\n\nThis system uses Sentinel-1/2 satellite imagery and deep learning models to detect and analyze water extent and flood conditions in Bangladesh's haor regions.\n\nDeveloped for research and monitoring purposes.");
+}
+
+function choose(h){
+  sel=h;
+  map.flyTo([h.lat,h.lon],Math.max(map.getZoom(),11),{duration:.8});
+
+  // Highlight selected haor
+  Object.values(haorLayers).forEach(layer=>{
+    layer.setStyle({fillOpacity:0.2,weight:3,color:"#2563eb"});
+  });
+  if(h.id && haorLayers[h.id]){
+    haorLayers[h.id].setStyle({fillOpacity:0.4,weight:4,color:"#1e40af"});
+  }
+
+  const areaInfo = h.area_km2 ? `<div class="info-card">
+      <i class="fas fa-ruler-combined"></i>
+      <div class="info-card-content">
+        <div class="info-card-title">Haor Area</div>
+        <div class="info-card-text">Approximately ${h.area_km2} km² wetland area</div>
+      </div>
+    </div>` : '';
+
+  panel.innerHTML=`
+    <div class="panel-header">
+      <i class="fas fa-location-dot"></i>
+      <h2>${h.name}</h2>
+    </div>
+    <p class="sub">
+      ${h.bn?`<strong style="font-family:'Hind Siliguri',sans-serif">${h.bn}</strong><br>`:""}
+      ${h.district?h.district+" · ":""}${h.lat.toFixed(4)}°N, ${h.lon.toFixed(4)}°E
+    </p>
+    ${areaInfo}
+    <h3><i class="fas fa-calendar-alt"></i> Analysis Period</h3>
+    <label for="win">Select time window</label>
+    <select id="win">
+      ${WINDOWS.map((w,i)=>`<option value="${i}">${w[0]} (${w[1]} → ${w[2]})</option>`).join("")}
+      <option value="x">Custom dates…</option>
+    </select>
+    <div class="row" id="custom" hidden>
+      <div><label for="s">Start date</label><input id="s" type="date" value="2024-06-15"></div>
+      <div><label for="e">End date</label><input id="e" type="date" value="2024-08-25"></div>
+    </div>
+    <button class="run" id="run">
+      <i class="fas fa-play"></i> Run Water Analysis
+    </button>
+    <div id="out"></div>`;
+  $("#win").onchange=e=>{$("#custom").hidden=e.target.value!=="x"};
+  $("#run").onclick=run;
+}
+
+async function run(){
+  let s,e; const v=$("#win").value;
+  if(v==="x"){s=$("#s").value;e=$("#e").value}else{s=WINDOWS[v][1];e=WINDOWS[v][2]}
+  if(!s||!e||s>=e){return status("⚠️ Please choose a start date that is before the end date.",true)}
+  $("#run").disabled=true;
+  status("🚀 Initializing analysis pipeline...");
+  try{
+    const r=await fetch("/api/analyze",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({lat:sel.lat,lon:sel.lon,start:s,end:e})
+    });
+    if(!r.ok) throw new Error("Server returned "+r.status);
+    poll((await r.json()).job_id);
+  }catch(err){fail(err.message)}
+}
+
+function status(t,err){
+  $("#out").innerHTML=`<div class="status ${err?"err":""}">${t}</div>${err?"":'<div class="bar"><i></i></div>'}`;
+}
+
+function fail(m){
+  $("#run").disabled=false;
+  $("#out").innerHTML=`<div class="status err"><i class="fas fa-exclamation-triangle"></i> <strong>Analysis failed:</strong> ${m}<br><small>Please check the dates have Sentinel coverage and that Earth Engine is authenticated, then try again.</small></div>`;
+}
+
+async function poll(id){
+  const j=await (await fetch("/api/jobs/"+id)).json();
+  if(j.status==="running"){
+    status(`<i class="fas fa-spinner fa-spin"></i> ${j.stage}... <small>(typically 1-3 minutes)</small>`);
+    return setTimeout(()=>poll(id),2000);
+  }
+  if(j.status==="error") return fail(j.error);
+  $("#run").disabled=false;
+  show(j.result);
+}
+
+function show(r){
+  const p=r.models.find(m=>m.key==="pnet_pp");
+  $("#out").innerHTML=`
+    <h3><i class="fas fa-chart-area"></i> PNet++ Analysis Results</h3>
+    <div class="tiles">
+      <div class="tile r"><b>${p.river_km2}</b><small>River km²</small></div>
+      <div class="tile f"><b>${p.flood_km2}</b><small>Flood km²</small></div>
+      <div class="tile c"><b>${p.conf}%</b><small>Confidence</small></div>
+    </div>
+
+    <h3><i class="fas fa-image"></i> Water Extent Map</h3>
+    <div class="tabs">
+      <button aria-pressed="true" data-i="overlay"><i class="fas fa-water"></i> Water Map</button>
+      <button aria-pressed="false" data-i="s2"><i class="fas fa-satellite"></i> Sentinel-2</button>
+    </div>
+    <div class="imgs"><img id="img" alt="Predicted water extent" src="${r.overlay}"></div>
+    <div class="legend">
+      <span><i style="background:var(--river)"></i>Permanent River</span>
+      <span><i style="background:var(--flood)"></i>Seasonal Flood</span>
+    </div>
+
+    <h3><i class="fas fa-layer-group"></i> Model Comparison (All 7 Models)</h3>
+    <div class="scroll"><table>
+      <tr><th>Model</th><th>River</th><th>Flood</th><th>IoU</th><th>ms</th></tr>
+      ${r.models.map(m=>`<tr class="${m.key==="pnet_pp"?"pn":""}">
+        <td><strong>${m.label.replace(" (Ours - Proposed)","")}</strong></td>
+        <td>${m.river_km2}</td>
+        <td>${m.flood_km2}</td>
+        <td>${m.iou}%</td>
+        <td>${m.ms}</td>
+      </tr>`).join("")}
+    </table></div>
+    <p class="sub" style="margin-top:8px">
+      <i class="fas fa-info-circle"></i> Areas in km². IoU = water overlap agreement with PNet++.
+    </p>
+
+    <h3><i class="fas fa-clock"></i> Data Information</h3>
+    <div class="info-card">
+      <i class="fas fa-satellite-dish"></i>
+      <div class="info-card-content">
+        <div class="info-card-title">Satellite Window</div>
+        <div class="info-card-text">${r.window[0]} → ${r.window[1]} · Processed ${r.finished_at}</div>
+      </div>
+    </div>
+    <p style="text-align:center;margin-top:12px">
+      <a href="${r.grid_url}" target="_blank" rel="noopener">
+        <i class="fas fa-external-link-alt"></i> View Full 14-Panel Comparison Grid
+      </a>
+    </p>
+
+    <div class="note">
+      <i class="fas fa-exclamation-triangle"></i> <strong>Important:</strong>
+      This is experimental research output derived from satellite imagery.
+      Not a verified early-warning system. Please confirm with BWDB/FFWC before operational use.
+    </div>`;
+
+  document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+    document.querySelectorAll(".tabs button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+    $("#img").src=r[b.dataset.i];
+  });
+}
+</script>
+</body>
+</html>
