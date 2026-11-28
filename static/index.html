@@ -118,6 +118,14 @@ button.run{
 button.run:hover{background:var(--primary-dark);transform:translateY(-2px);box-shadow:var(--shadow-lg)}
 button.run:disabled{background:var(--mute-light);cursor:wait;transform:none}
 button.run i{font-size:16px}
+.device-consent{
+  display:flex;align-items:flex-start;gap:9px;margin:18px 0 10px;
+  color:var(--ink-light);font-size:13px;line-height:1.5
+}
+.device-consent input{width:auto;margin:3px 0 0;flex:0 0 auto}
+.device-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button.run.device-choice{width:auto;margin-top:8px;padding:12px;font-size:13px}
+button.run.device-choice.secondary{background:var(--ink-light)}
 :focus-visible{outline:3px solid var(--primary-light);outline-offset:2px}
 .status{
   margin-top:16px;font-size:14px;color:var(--mute);
@@ -427,28 +435,50 @@ function choose(h){
       <div><label for="s">Start date</label><input id="s" type="date" value="2024-06-15"></div>
       <div><label for="e">End date</label><input id="e" type="date" value="2024-08-25"></div>
     </div>
-    <button class="run" id="run">
-      <i class="fas fa-play"></i> Run Water Analysis
-    </button>
+    <label class="device-consent">
+      <input id="device-consent" type="checkbox">
+      <span>I agree to let this tab use my selected device's CPU or GPU to run all seven models. Model files can total several hundred MB and may take time or memory to download/run. Satellite data is still fetched by the HaorCast server.</span>
+    </label>
+    <div class="device-actions">
+      <button class="run device-choice" id="run-gpu" type="button">
+        <i class="fas fa-microchip"></i> Run on GPU
+      </button>
+      <button class="run device-choice secondary" id="run-cpu" type="button">
+        <i class="fas fa-laptop"></i> Run on CPU
+      </button>
+    </div>
     <div id="out"></div>`;
   $("#win").onchange=e=>{$("#custom").hidden=e.target.value!=="x"};
-  $("#run").onclick=run;
+  $("#run-gpu").disabled=!navigator.gpu;
+  $("#run-gpu").onclick=()=>run("webgpu");
+  $("#run-cpu").onclick=()=>run("wasm");
 }
 
-async function run(){
+function setRunButtonsDisabled(disabled){
+  $("#run-gpu").disabled=disabled||!navigator.gpu;
+  $("#run-cpu").disabled=disabled;
+}
+
+async function run(provider){
   let s,e; const v=$("#win").value;
   if(v==="x"){s=$("#s").value;e=$("#e").value}else{s=WINDOWS[v][1];e=WINDOWS[v][2]}
   if(!s||!e||s>=e){return status("⚠️ Please choose a start date that is before the end date.",true)}
-  $("#run").disabled=true;
-  status("🚀 Initializing analysis pipeline...");
+  if(!$("#device-consent").checked){
+    return status("Please give consent before using this device for analysis.",true)
+  }
+  setRunButtonsDisabled(true);
+  status(`🚀 Preparing satellite data for ${provider==="webgpu"?"GPU":"CPU"} inference...`);
   try{
+    if(provider==="webgpu"&&(!navigator.gpu||!(await navigator.gpu.requestAdapter()))){
+      throw new Error("No compatible WebGPU adapter was found. Choose CPU instead.");
+    }
     const r=await fetch("/api/analyze",{
       method:"POST",
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({lat:sel.lat,lon:sel.lon,start:s,end:e})
     });
     if(!r.ok) throw new Error("Server returned "+r.status);
-    poll((await r.json()).job_id);
+    poll((await r.json()).job_id,provider);
   }catch(err){fail(err.message)}
 }
 
@@ -457,19 +487,32 @@ function status(t,err){
 }
 
 function fail(m){
-  $("#run").disabled=false;
-  $("#out").innerHTML=`<div class="status err"><i class="fas fa-exclamation-triangle"></i> <strong>Analysis failed:</strong> ${m}<br><small>Please check the dates have Sentinel coverage and that Earth Engine is authenticated, then try again.</small></div>`;
+  setRunButtonsDisabled(false);
+  $("#out").innerHTML=`<div class="status err"><i class="fas fa-exclamation-triangle"></i> <strong>Analysis failed:</strong> ${m}<br><small>Check the selected dates, Earth Engine configuration, and browser/device support, then try again.</small></div>`;
 }
 
-async function poll(id){
-  const j=await (await fetch("/api/jobs/"+id)).json();
-  if(j.status==="running"){
-    status(`<i class="fas fa-spinner fa-spin"></i> ${j.stage}... <small>(typically 1-3 minutes)</small>`);
-    return setTimeout(()=>poll(id),2000);
+async function poll(id,provider){
+  try{
+    while(true){
+      const response=await fetch("/api/jobs/"+id);
+      const j=await response.json();
+      if(!response.ok) throw new Error(j.detail||"Could not read the preparation job.");
+      if(j.status==="running"){
+        status(`<i class="fas fa-spinner fa-spin"></i> ${j.stage}...`);
+        await new Promise(resolve=>setTimeout(resolve,2000));
+        continue;
+      }
+      if(j.status==="error") throw new Error(j.error);
+      if(j.status!=="ready") throw new Error("The preparation job returned an unexpected status.");
+      const {runBrowserAnalysis}=await import("/static/device-inference.js");
+      const result=await runBrowserAnalysis(j.result,provider,status);
+      setRunButtonsDisabled(false);
+      show(result);
+      return;
+    }
+  }catch(err){
+    fail(err.message);
   }
-  if(j.status==="error") return fail(j.error);
-  $("#run").disabled=false;
-  show(j.result);
 }
 
 function show(r){
@@ -513,7 +556,7 @@ function show(r){
       <i class="fas fa-satellite-dish"></i>
       <div class="info-card-content">
         <div class="info-card-title">Satellite Window</div>
-        <div class="info-card-text">${r.window[0]} → ${r.window[1]} · Processed ${r.finished_at}</div>
+        <div class="info-card-text">${r.window[0]} → ${r.window[1]} · Processed ${r.finished_at} · Inference on ${r.device}</div>
       </div>
     </div>
     <p style="text-align:center;margin-top:12px">

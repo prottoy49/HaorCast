@@ -129,7 +129,9 @@ https://haoracast.onrender.com
 
 Your app is now live! 🎉
 
-The separate PNet++ device test is available at `https://haoracast.onrender.com/pnet`. It asks visitors to opt in and choose CPU or WebGPU. The existing Render build/start commands and Earth Engine environment settings are unchanged; `build.sh` exports the browser ONNX model during deployment.
+The main page asks visitors to opt in and choose CPU or WebGPU before running all seven models in their browser. Render fetches/prepares the satellite inputs but does not run the models. The separate single-model PNet++ test remains at `https://haoracast.onrender.com/pnet`.
+
+No new Render environment variables or dashboard changes are required. Keep the existing Earth Engine service-account settings. The existing `bash build.sh` command now exports all seven ONNX models during deployment (about 326 MB total); allow additional build time and storage. Visitors download these model files when they run an analysis, and their device/browser determines inference speed and memory use.
 
 ## 📊 Monitoring
 

@@ -2,10 +2,10 @@
 Put this file next to your inference script saved as central_inference.py
 (rename the import below if yours has another name). Open http://localhost:8000
 """
-import base64, os, threading, time, uuid
+import base64, json, os, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 
-import cv2, numpy as np, torch
+import cv2, numpy as np
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -14,10 +14,6 @@ from pydantic import BaseModel
 import central_inference as ci   # <- your script
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "static", "results")
-os.makedirs(OUT, exist_ok=True)
-DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
 # APPROXIMATE centres - verify each one on the map and edit freely.
 HAORS = [
     {"id": "tanguar",  "name": "Tanguar Haor",  "bn": "টাঙ্গুয়ার হাওর", "district": "Sunamganj",   "lat": 25.13, "lon": 91.06},
@@ -31,9 +27,10 @@ HAORS = [
 ]
 
 app = FastAPI(title="HaorCast API")
-pool = ThreadPoolExecutor(max_workers=1)      # one GPU / Earth Engine job at a time
-jobs, _models, _lock = {}, {}, threading.Lock()
+pool = ThreadPoolExecutor(max_workers=1)      # serialize Earth Engine data preparation jobs
+jobs, _lock = {}, threading.Lock()
 _pnet_normalization = None
+_model_manifest = None
 
 
 class Req(BaseModel):
@@ -44,25 +41,23 @@ class Req(BaseModel):
     zoom: int = 13
 
 
-def get_model(spec):
+def get_model_manifest():
+    global _model_manifest
     with _lock:
-        if spec["key"] not in _models:
-            _models[spec["key"]] = ci.load_any_model(spec, DEVICE)
-        return _models[spec["key"]]
+        if _model_manifest is None:
+            manifest_path = os.path.join(HERE, "static", "models", "manifest.json")
+            with open(manifest_path, encoding="utf-8") as manifest_file:
+                _model_manifest = json.load(manifest_file)
+        return _model_manifest
 
 
 def get_pnet_normalization():
     global _pnet_normalization
+    manifest = get_model_manifest()
     with _lock:
         if _pnet_normalization is None:
-            spec = next(spec for spec in ci.build_pipeline_specs() if spec["key"] == "pnet_pp")
-            checkpoint_path = os.path.join(HERE, spec["ckpt"])
-            try:
-                checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
-            except TypeError:
-                checkpoint = torch.load(checkpoint_path, map_location="cpu")
-            mean = np.asarray(checkpoint["mean"], dtype=np.float32).reshape(1, 1, 6)
-            std = np.asarray(checkpoint["std"], dtype=np.float32).reshape(1, 1, 6)
+            mean = np.asarray(manifest["pnet_mean"], dtype=np.float32).reshape(1, 1, 6)
+            std = np.asarray(manifest["pnet_std"], dtype=np.float32).reshape(1, 1, 6)
             _pnet_normalization = mean, std
         return _pnet_normalization
 
@@ -73,66 +68,57 @@ def b64_png(rgb_float):
     return "data:image/png;base64," + base64.b64encode(buf.tobytes()).decode()
 
 
-def run_analysis(job_id, r: Req):
+def encode_array(array):
+    return base64.b64encode(np.ascontiguousarray(array).tobytes()).decode("ascii")
+
+
+def prepare_analysis(job_id, r: Req):
     job = jobs[job_id]
     try:
         job["stage"] = "Fetching basemap tile"
         bgr, _ = ci.auto_dehaze_bgr(ci.fetch_static_rgb_tile(r.lat, r.lon, r.zoom))
         static_rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
-        rgb_t = ci.preprocess_rgb(bgr)
+        rgb_input = ci.preprocess_rgb(bgr).numpy()
 
         job["stage"] = "Downloading Sentinel-1/2 from Earth Engine"
         chip = ci.fetch_sentinel_stack(r.lat, r.lon, r.start, r.end, ci.EE_PROJECT, r.zoom)
         job["stage"] = "Fetching JRC water prior"
         prior = ci.fetch_jrc_permanence_prior(r.lat, r.lon, ci.EE_PROJECT, r.zoom)
         veto = ci.compute_dry_land_veto(chip)
-        s6 = torch.from_numpy(chip.transpose(2, 0, 1)).unsqueeze(0).to(DEVICE)
-
-        results = []
-        for spec in ci.build_pipeline_specs():
-            job["stage"] = f"Running {spec['label']}"
-            model, params_m, ns = get_model(spec)
-            common = dict(perm_prior=prior, jrc_weight=0.65, dry_land_veto=veto, use_tta=True)
-            if spec["in_channels"] == 3:
-                pred, conf, lat_ms = ci.run_rgb_inference(model, rgb_t, DEVICE)
-            elif spec["is_pnet"]:
-                mean, std = ns
-                x = np.clip((chip - mean) / std, -10, 10)
-                x = torch.from_numpy(x.transpose(2, 0, 1)).unsqueeze(0).to(DEVICE)
-                pred, conf, lat_ms = ci.run_sentinel_inference(
-                    model, x, DEVICE, river_thresh=0.63, water_thresh=0.62, min_river_area=25, **common)
-            else:
-                pred, conf, lat_ms = ci.run_sentinel_inference(
-                    model, s6, DEVICE, river_thresh=0.70, water_thresh=0.55, **common)
-            results.append({**{k: spec[k] for k in ("key", "short", "label", "ckpt", "in_channels")},
-                            "params_m": params_m, "mask": pred, "water_conf": conf, "latency_ms": lat_ms,
-                            "stats": ci.compute_stats(pred, r.lat, r.zoom)})
-
-        pnet = next(x for x in results if x["key"] == "pnet_pp")
-        for x in results:
-            x["iou_vs_pnet"] = ci.compute_water_iou(x["mask"], pnet["mask"])
-
-        job["stage"] = "Rendering figures"
-        grid_name = f"{job_id}.jpg"
-        ci.save_central_grid(static_rgb, chip, results, r.lat, r.lon, r.start, r.end, r.zoom,
-                             os.path.join(OUT, grid_name))
+        mean, std = get_pnet_normalization()
+        pnet_input = np.clip((chip - mean) / std, -10, 10)
+        sentinel_input = chip.transpose(2, 0, 1)[None]
+        pnet_input = pnet_input.transpose(2, 0, 1)[None]
         s2_rgb = np.clip(chip[:, :, :3] * 3.2, 0, 1)
+        false_nir = np.clip(np.stack([chip[:, :, 3], chip[:, :, 0], chip[:, :, 1]], axis=-1) * 2.8, 0, 1)
+        sar_vv = np.repeat(chip[:, :, 4:5], 3, axis=-1)
+        sar_vh = np.repeat(chip[:, :, 5:6], 3, axis=-1)
+        manifest = get_model_manifest()
 
         job["result"] = {
-            "overlay": b64_png(ci.make_unified_overlay(s2_rgb, pnet["mask"])),
-            "s2": b64_png(s2_rgb),
-            "grid_url": f"/static/results/{grid_name}",
-            "window": [r.start, r.end], "lat": r.lat, "lon": r.lon,
+            "inputs": {
+                "rgb": encode_array(rgb_input),
+                "sentinel": encode_array(sentinel_input),
+                "pnet": encode_array(pnet_input),
+                "prior": encode_array(np.asarray(prior, dtype=np.float32)),
+                "veto": encode_array(np.asarray(veto, dtype=np.uint8)),
+                "shape": [1, 6, 256, 256],
+            },
+            "images": {
+                "static": b64_png(static_rgb),
+                "s2": b64_png(s2_rgb),
+                "false_nir": b64_png(false_nir),
+                "sar_vv": b64_png(sar_vv),
+                "sar_vh": b64_png(sar_vh),
+            },
+            "models": manifest["models"],
+            "window": [r.start, r.end],
+            "lat": r.lat,
+            "lon": r.lon,
+            "zoom": r.zoom,
             "finished_at": time.strftime("%Y-%m-%d %H:%M"),
-            "models": [{"key": x["key"], "label": x["label"], "params_m": round(x["params_m"], 2),
-                        "river_km2": round(x["stats"]["river_km2"], 3),
-                        "flood_km2": round(x["stats"]["flood_km2"], 3),
-                        "flood_pct": round(x["stats"]["flood_pct"], 1),
-                        "conf": round(x["water_conf"], 1),
-                        "iou": round(x["iou_vs_pnet"], 1),
-                        "ms": round(x["latency_ms"], 1)} for x in results],
         }
-        job["status"] = "done"
+        job["status"] = "ready"
     except Exception as e:                       # shown to the user in the UI
         job["status"], job["error"] = "error", f"{type(e).__name__}: {e}"
 
@@ -172,9 +158,25 @@ def healthz():
 
 @app.post("/api/analyze")
 def analyze(r: Req):
-    jid = uuid.uuid4().hex[:10]
-    jobs[jid] = {"status": "running", "stage": "Queued"}
-    pool.submit(run_analysis, jid, r)
+    now = time.time()
+    with _lock:
+        expired = [
+            jid for jid, value in jobs.items()
+            if value.get("kind") == "main"
+            and value.get("status") != "running"
+            and now - value.get("created_at", now) > 1800
+        ]
+        for jid in expired:
+            jobs.pop(jid, None)
+
+        jid = uuid.uuid4().hex[:10]
+        jobs[jid] = {
+            "kind": "main",
+            "created_at": now,
+            "status": "running",
+            "stage": "Queued",
+        }
+    pool.submit(prepare_analysis, jid, r)
     return {"job_id": jid}
 
 
@@ -220,9 +222,18 @@ def pnet_job(jid: str):
 
 @app.get("/api/jobs/{jid}")
 def job(jid: str):
-    if jid not in jobs:
+    job = jobs.get(jid)
+    if job is None or job.get("kind") != "main":
         raise HTTPException(404, "Unknown job")
-    return jobs[jid]
+
+    if job["status"] == "ready":
+        with _lock:
+            result = job.pop("result", None)
+            job["status"] = "sent"
+        if result is not None:
+            return {"status": "ready", "result": result}
+
+    return {key: job[key] for key in ("status", "stage", "error") if key in job}
 
 
 app.mount("/static", StaticFiles(directory=os.path.join(HERE, "static")), name="static")

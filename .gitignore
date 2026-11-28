@@ -76,6 +76,7 @@ static/results/*.jpg
 static/results/*.png
 static/results/*.jpeg
 static/models/*.onnx
+static/models/manifest.json
 
 # Keep the results directory but ignore contents
 !static/results/.gitkeep

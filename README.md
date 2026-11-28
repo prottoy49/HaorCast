@@ -38,7 +38,8 @@ Haors are wetland ecosystems in northeastern Bangladesh, covering approximately 
 - 🛰️ **Multi-Source Satellite Data**: Integrates Sentinel-1 SAR and Sentinel-2 optical imagery from Google Earth Engine
 - 🤖 **7 Deep Learning Models**: Comparative analysis using multiple state-of-the-art segmentation models including PNet++
 - 🗺️ **Interactive Map Interface**: Web-based visualization with haor region boundaries and clickable analysis
-- 💻 **PNet++ Device Test**: Separate `/pnet` page runs a single PNet++ pass on the visitor's opted-in CPU or WebGPU device
+- 💻 **On-Device Inference**: The main page runs all seven models on the visitor's opted-in CPU (WebAssembly) or GPU (WebGPU); Render only prepares satellite inputs
+- 🧪 **PNet++ Device Test**: Separate `/pnet` page provides a lightweight single-model browser test
 - 📊 **Real-time Analysis**: On-demand water extent computation for custom time windows
 - 🎯 **High Accuracy**: PNet++ model optimized for haor wetland detection
 - 🌐 **Bilingual Support**: Interface in both English and Bengali (বাংলা)
@@ -49,47 +50,26 @@ Haors are wetland ecosystems in northeastern Bangladesh, covering approximately 
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│                   Web Interface (React/Leaflet)         │
+│                Web Interface (HTML/Leaflet)             │
 │  - Interactive map with haor boundaries                 │
 │  - User input for location and date range               │
+│  - Explicit consent and CPU/WebGPU choice                │
 └────────────────┬────────────────────────────────────────┘
                  │
-                 │ HTTP REST API
+                 │ HTTP REST API + prepared input tensors
                  ▼
 ┌─────────────────────────────────────────────────────────┐
 │              FastAPI Backend (service.py)               │
-│  - Request handling and job queuing                     │
-│  - Model management and caching                         │
+│  - Earth Engine satellite and JRC data acquisition      │
+│  - Image preprocessing and inference input preparation  │
 └────────────────┬────────────────────────────────────────┘
                  │
-                 │ Python calls
+                 │ ONNX model files + prepared input tensors
                  ▼
 ┌─────────────────────────────────────────────────────────┐
-│         Inference Engine (central_inference.py)         │
-│  ┌───────────────────────────────────────────────────┐  │
-│  │ 1. Data Acquisition (Google Earth Engine)         │  │
-│  │    - Sentinel-1 SAR (VV, VH polarization)         │  │
-│  │    - Sentinel-2 MSI (RGB + NIR bands)             │  │
-│  │    - JRC Water Permanence Prior                    │  │
-│  └───────────────────────────────────────────────────┘  │
-│  ┌───────────────────────────────────────────────────┐  │
-│  │ 2. Preprocessing                                   │  │
-│  │    - Auto-dehazing for optical imagery            │  │
-│  │    - Normalization and standardization            │  │
-│  │    - Dry land veto mask computation               │  │
-│  └───────────────────────────────────────────────────┘  │
-│  ┌───────────────────────────────────────────────────┐  │
-│  │ 3. Model Inference (7 models)                     │  │
-│  │    - PNet++ (Primary - Ours)                      │  │
-│  │    - UNet, DeepLabV3+, PSPNet, etc.               │  │
-│  │    - Test-Time Augmentation (TTA)                 │  │
-│  └───────────────────────────────────────────────────┘  │
-│  ┌───────────────────────────────────────────────────┐  │
-│  │ 4. Post-processing                                 │  │
-│  │    - Water/River classification                    │  │
-│  │    - Area computation (km²)                        │  │
-│  │    - Visualization generation                      │  │
-│  └───────────────────────────────────────────────────┘  │
+│        Visitor Browser (ONNX Runtime Web)               │
+│  - Seven models run sequentially on CPU/WASM or WebGPU  │
+│  - TTA, water post-processing, metrics, and map outputs │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -182,19 +162,21 @@ Open your browser and navigate to:
 http://localhost:8000
 ```
 
-For the opt-in, single-model browser inference test, open:
+The main page asks for consent and a CPU or GPU choice before running all seven models in the browser. The ONNX model files total about 326 MB, so the first analysis needs a sizeable download; runtime depends on the visitor's device and browser. Satellite/JRC data is still fetched by the server.
+
+For the separate, lightweight PNet++ browser test, open:
 
 ```
 http://localhost:8000/pnet
 ```
 
-Before using the local PNet++ page, generate its browser model once with `python export_pnet_onnx.py`. The PNet++ page requests consent before running on the selected device. The Sentinel chip is fetched server-side and sent to that browser; the model inference itself runs locally in the browser. The Render build exports the checkpoint to ONNX automatically. This test page produces raw single-pass classes without the main page's TTA/JRC post-processing.
+Run `python export_pnet_onnx.py` to export all seven browser models from the checkpoints before starting locally. Render's `build.sh` does this automatically. The `/pnet` test runs a single raw PNet++ pass; the main page retains the seven-model comparison, TTA, and JRC post-processing on the selected local device.
 
 #### Using the Web Interface
 
 1. **Select a Haor**: Click on any blue-shaded haor region on the map
 2. **Choose Time Window**: Select a predefined period or enter custom dates
-3. **Run Analysis**: Click "Run Water Analysis" button
+3. **Give consent and choose device**: Select CPU or GPU to run the seven models in your browser
 4. **View Results**: 
    - Water extent statistics (river and flood area in km²)
    - Interactive water map visualization
