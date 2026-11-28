@@ -83,6 +83,8 @@ Click **"Advanced"** and add these environment variables:
    - **Value**: `/etc/secrets/earth-engine-service-account.json`
 6. Set `EE_PROJECT` to the Google Cloud project ID used for Earth Engine.
 
+Alternatively, set the Render environment variable `EE_SERVICE_ACCOUNT_JSON` to the complete service-account JSON contents. Keep the key only in Render's secret environment settings; never put it in the repository. When both forms are configured, `EE_SERVICE_ACCOUNT_JSON` takes precedence.
+
 Do not run interactive `earthengine authenticate` on Render. It requires a browser-based user login and its local credentials are not a durable deployment secret. For local development, use your normal Earth Engine user authentication.
 
 ## 🎯 Step 3: Deploy

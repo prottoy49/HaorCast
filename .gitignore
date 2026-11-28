@@ -53,6 +53,7 @@ central_result/
 .env.*.local
 credentials.json
 service-account-*.json
+vocal-gist-514306-v4-c4447c218705.json
 
 # Logs
 *.log
