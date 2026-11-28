@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HaorCast | PNet++ Device Test</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #17324d;
+      background: #f2f7fa;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header {
+      padding: 22px max(24px, calc((100% - 1040px) / 2));
+      color: white;
+      background: linear-gradient(120deg, #123c59, #087e8b);
+    }
+    header a { color: #d7fbf5; text-decoration: none; }
+    header h1 { margin: 18px 0 4px; font-size: clamp(1.6rem, 4vw, 2.2rem); }
+    header p { margin: 0; color: #d9eef0; }
+    main { width: min(1040px, calc(100% - 32px)); margin: 28px auto 56px; }
+    .card {
+      margin-bottom: 18px;
+      padding: 22px;
+      border: 1px solid #dce8ee;
+      border-radius: 16px;
+      background: white;
+      box-shadow: 0 8px 26px #17324d0d;
+    }
+    h2 { margin: 0 0 16px; font-size: 1.15rem; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    label { display: block; font-size: .9rem; font-weight: 650; }
+    input, select {
+      width: 100%;
+      margin-top: 6px;
+      padding: 10px 12px;
+      border: 1px solid #bdcdd6;
+      border-radius: 9px;
+      background: white;
+      color: inherit;
+      font: inherit;
+    }
+    .consent {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin: 18px 0 14px;
+      line-height: 1.5;
+      font-weight: 450;
+    }
+    .consent input { width: 18px; height: 18px; margin: 2px 0 0; flex: 0 0 auto; }
+    .notice { color: #536b7d; font-size: .9rem; line-height: 1.55; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    button {
+      padding: 11px 16px;
+      border: 0;
+      border-radius: 9px;
+      color: white;
+      background: #087e8b;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+    }
+    button.secondary { background: #245375; }
+    button:disabled { opacity: .48; cursor: not-allowed; }
+    #status { min-height: 24px; margin-top: 16px; color: #245375; }
+    #status.error { color: #a52e38; }
+    #result { display: none; }
+    .images { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .image-frame { position: relative; overflow: hidden; border-radius: 12px; background: #e7eef2; }
+    .image-frame img, .image-frame canvas { display: block; width: 100%; height: auto; }
+    .image-frame canvas { position: absolute; inset: 0; image-rendering: pixelated; }
+    .legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; color: #536b7d; font-size: .9rem; }
+    .swatch { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 3px; vertical-align: -1px; }
+    @media (max-width: 650px) {
+      .grid, .images { grid-template-columns: 1fr; }
+      .card { padding: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="/">← Back to HaorCast</a>
+    <h1>PNet++ on your device</h1>
+    <p>Experimental single-model inference using your browser's CPU or GPU.</p>
+  </header>
+  <main>
+    <section class="card">
+      <h2>1. Choose an area and time window</h2>
+      <div class="grid">
+        <label>Haor area
+          <select id="haor" required><option value="">Loading areas…</option></select>
+        </label>
+        <label>Start date
+          <input id="start" type="date" value="2024-06-15" required>
+        </label>
+        <label>Latitude
+          <input id="lat" type="number" step="any" value="25.13" required>
+        </label>
+        <label>End date
+          <input id="end" type="date" value="2024-08-25" required>
+        </label>
+        <label>Longitude
+          <input id="lon" type="number" step="any" value="91.06" required>
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. Give permission for this analysis</h2>
+      <p class="notice">
+        The server fetches the satellite chip; this page then downloads the PNet++ model and runs
+        inference on the device you choose. It does not run until you consent and select a button.
+        Keep this tab open while it runs. The browser may not support WebGPU; CPU inference is
+        available as a fallback.
+      </p>
+      <label class="consent">
+        <input id="consent" type="checkbox">
+        <span>I agree to let this tab use my selected device's CPU or GPU for this analysis.</span>
+      </label>
+      <div class="actions">
+        <button id="gpu" type="button">Run on GPU (WebGPU)</button>
+        <button id="cpu" class="secondary" type="button">Run on CPU</button>
+      </div>
+      <div id="status" role="status" aria-live="polite"></div>
+    </section>
+
+    <section id="result" class="card">
+      <h2>PNet++ result <span id="elapsed" class="notice"></span></h2>
+      <div class="images">
+        <div>
+          <p class="notice">Sentinel-2 preview</p>
+          <div class="image-frame"><img id="preview" alt="Sentinel-2 image preview"></div>
+        </div>
+        <div>
+          <p class="notice">Raw PNet++ classes</p>
+          <div class="image-frame">
+            <img id="overlay-base" alt="Sentinel-2 image under predicted mask">
+            <canvas id="mask" width="256" height="256"></canvas>
+          </div>
+          <div class="legend">
+            <span><i class="swatch" style="background:#126bff"></i>River</span>
+            <span><i class="swatch" style="background:#ffd43b"></i>Seasonal water</span>
+          </div>
+        </div>
+      </div>
+      <p id="summary" class="notice"></p>
+    </section>
+  </main>
+
+  <script type="module">
+    const $ = (selector) => document.querySelector(selector);
+    const gpuButton = $("#gpu");
+    const cpuButton = $("#cpu");
+    const statusBox = $("#status");
+    const consent = $("#consent");
+    const modelUrl = "/static/models/pnet_plusplus_tier2_6000.onnx";
+    const runtimeVersion = "1.22.0";
+    let running = false;
+
+    function setStatus(message, isError = false) {
+      statusBox.textContent = message;
+      statusBox.classList.toggle("error", isError);
+    }
+
+    async function loadAreas() {
+      const response = await fetch("/api/haors");
+      if (!response.ok) throw new Error("Could not load haor areas.");
+      const areas = await response.json();
+      const select = $("#haor");
+      select.replaceChildren();
+      for (const area of areas) {
+        const option = document.createElement("option");
+        option.value = area.id;
+        option.textContent = `${area.name} — ${area.district}`;
+        option.dataset.lat = area.lat;
+        option.dataset.lon = area.lon;
+        select.append(option);
+      }
+      select.addEventListener("change", () => {
+        const option = select.selectedOptions[0];
+        $("#lat").value = option.dataset.lat;
+        $("#lon").value = option.dataset.lon;
+      });
+      select.dispatchEvent(new Event("change"));
+    }
+
+    function setBusy(busy) {
+      running = busy;
+      gpuButton.disabled = busy || !navigator.gpu;
+      cpuButton.disabled = busy;
+    }
+
+    async function prepareInput() {
+      const start = $("#start").value;
+      const end = $("#end").value;
+      const lat = Number($("#lat").value);
+      const lon = Number($("#lon").value);
+      if (!start || !end || start > end) throw new Error("Choose a valid date range.");
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90) throw new Error("Enter a valid latitude.");
+      if (!Number.isFinite(lon) || lon < -180 || lon > 180) throw new Error("Enter a valid longitude.");
+
+      setStatus("Fetching Sentinel-1/2 data from Earth Engine…");
+      const response = await fetch("/api/pnet/prepare", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lat,
+          lon,
+          start,
+          end,
+          zoom: 13,
+        }),
+      });
+      if (!response.ok) throw new Error(`Input preparation failed (${response.status}).`);
+      const { job_id: jobId } = await response.json();
+
+      while (true) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        const jobResponse = await fetch(`/api/pnet/jobs/${jobId}`);
+        const job = await jobResponse.json();
+        if (!jobResponse.ok) throw new Error(job.detail || "Could not read the preparation job.");
+        if (job.status === "error") throw new Error(job.error);
+        if (job.status === "ready") return job.result;
+        setStatus(`${job.stage || "Preparing imagery"}…`);
+      }
+    }
+
+    function decodeFloat32(encoded) {
+      const binary = atob(encoded);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1) {
+        bytes[index] = binary.charCodeAt(index);
+      }
+      if (bytes.byteLength % Float32Array.BYTES_PER_ELEMENT !== 0) {
+        throw new Error("Received an invalid model input tensor.");
+      }
+      return new Float32Array(bytes.buffer);
+    }
+
+    function drawPrediction(logits) {
+      const pixels = 256 * 256;
+      if (logits.length !== pixels * 3) throw new Error("PNet++ returned an unexpected output shape.");
+      const image = new ImageData(256, 256);
+      let river = 0;
+      let seasonal = 0;
+
+      for (let pixel = 0; pixel < pixels; pixel += 1) {
+        const backgroundLogit = logits[pixel];
+        const riverLogit = logits[pixels + pixel];
+        const seasonalLogit = logits[pixels * 2 + pixel];
+        let category = 0;
+        if (riverLogit > backgroundLogit && riverLogit >= seasonalLogit) category = 1;
+        else if (seasonalLogit > backgroundLogit && seasonalLogit > riverLogit) category = 2;
+
+        const offset = pixel * 4;
+        if (category === 1) {
+          image.data.set([18, 107, 255, 190], offset);
+          river += 1;
+        } else if (category === 2) {
+          image.data.set([255, 212, 59, 190], offset);
+          seasonal += 1;
+        } else {
+          image.data.set([0, 0, 0, 0], offset);
+        }
+      }
+
+      const canvas = $("#mask");
+      canvas.getContext("2d").putImageData(image, 0, 0);
+      $("#summary").textContent =
+        `River: ${(river / pixels * 100).toFixed(1)}% · Seasonal water: ${(seasonal / pixels * 100).toFixed(1)}%. ` +
+        "Single-pass raw output; the main page's TTA and JRC post-processing are not applied.";
+    }
+
+    async function runOnDevice(provider) {
+      if (running) return;
+      if (!consent.checked) {
+        setStatus("Please give consent before using this device for inference.", true);
+        return;
+      }
+      if (provider === "webgpu" && !navigator.gpu) {
+        setStatus("WebGPU is not available in this browser. Choose CPU or try a current Chrome/Edge browser.", true);
+        return;
+      }
+
+      setBusy(true);
+      $("#result").style.display = "none";
+      const startTime = performance.now();
+      let session;
+      try {
+        const prepared = await prepareInput();
+        $("#preview").src = prepared.preview;
+        $("#overlay-base").src = prepared.preview;
+        setStatus(`Loading PNet++ model for ${provider === "webgpu" ? "GPU" : "CPU"} inference…`);
+
+        if (provider === "webgpu" && !(await navigator.gpu.requestAdapter())) {
+          throw new Error("No compatible WebGPU adapter was found. Choose CPU instead.");
+        }
+        const runtimeUrl = provider === "webgpu"
+          ? `https://cdn.jsdelivr.net/npm/onnxruntime-web@${runtimeVersion}/dist/ort.webgpu.bundle.min.mjs`
+          : `https://cdn.jsdelivr.net/npm/onnxruntime-web@${runtimeVersion}/dist/ort.wasm.bundle.min.mjs`;
+        const ort = await import(runtimeUrl);
+        ort.env.wasm.wasmPaths = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${runtimeVersion}/dist/`;
+        ort.env.wasm.numThreads = 1;
+        session = await ort.InferenceSession.create(modelUrl, {
+          executionProviders: [provider],
+          graphOptimizationLevel: "all",
+        });
+
+        setStatus(`Running PNet++ on ${provider === "webgpu" ? "your GPU" : "your CPU"}…`);
+        const input = new ort.Tensor("float32", decodeFloat32(prepared.input), prepared.shape);
+        const output = await session.run({ [session.inputNames[0]]: input });
+        drawPrediction(output[session.outputNames[0]].data);
+        $("#elapsed").textContent = `(${((performance.now() - startTime) / 1000).toFixed(1)} seconds, ${provider})`;
+        $("#result").style.display = "block";
+        setStatus("Inference finished. The prediction was generated in this browser.");
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : String(error), true);
+      } finally {
+        if (session) await session.release();
+        setBusy(false);
+      }
+    }
+
+    gpuButton.disabled = !navigator.gpu;
+    gpuButton.addEventListener("click", () => runOnDevice("webgpu"));
+    cpuButton.addEventListener("click", () => runOnDevice("wasm"));
+    loadAreas().catch((error) => setStatus(error.message, true));
+  </script>
+</body>
+</html>

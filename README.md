@@ -38,6 +38,7 @@ Haors are wetland ecosystems in northeastern Bangladesh, covering approximately 
 - 🛰️ **Multi-Source Satellite Data**: Integrates Sentinel-1 SAR and Sentinel-2 optical imagery from Google Earth Engine
 - 🤖 **7 Deep Learning Models**: Comparative analysis using multiple state-of-the-art segmentation models including PNet++
 - 🗺️ **Interactive Map Interface**: Web-based visualization with haor region boundaries and clickable analysis
+- 💻 **PNet++ Device Test**: Separate `/pnet` page runs a single PNet++ pass on the visitor's opted-in CPU or WebGPU device
 - 📊 **Real-time Analysis**: On-demand water extent computation for custom time windows
 - 🎯 **High Accuracy**: PNet++ model optimized for haor wetland detection
 - 🌐 **Bilingual Support**: Interface in both English and Bengali (বাংলা)
@@ -180,6 +181,14 @@ Open your browser and navigate to:
 ```
 http://localhost:8000
 ```
+
+For the opt-in, single-model browser inference test, open:
+
+```
+http://localhost:8000/pnet
+```
+
+Before using the local PNet++ page, generate its browser model once with `python export_pnet_onnx.py`. The PNet++ page requests consent before running on the selected device. The Sentinel chip is fetched server-side and sent to that browser; the model inference itself runs locally in the browser. The Render build exports the checkpoint to ONNX automatically. This test page produces raw single-pass classes without the main page's TTA/JRC post-processing.
 
 #### Using the Web Interface
 

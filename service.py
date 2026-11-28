@@ -33,6 +33,7 @@ HAORS = [
 app = FastAPI(title="HaorCast API")
 pool = ThreadPoolExecutor(max_workers=1)      # one GPU / Earth Engine job at a time
 jobs, _models, _lock = {}, {}, threading.Lock()
+_pnet_normalization = None
 
 
 class Req(BaseModel):
@@ -48,6 +49,22 @@ def get_model(spec):
         if spec["key"] not in _models:
             _models[spec["key"]] = ci.load_any_model(spec, DEVICE)
         return _models[spec["key"]]
+
+
+def get_pnet_normalization():
+    global _pnet_normalization
+    with _lock:
+        if _pnet_normalization is None:
+            spec = next(spec for spec in ci.build_pipeline_specs() if spec["key"] == "pnet_pp")
+            checkpoint_path = os.path.join(HERE, spec["ckpt"])
+            try:
+                checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+            except TypeError:
+                checkpoint = torch.load(checkpoint_path, map_location="cpu")
+            mean = np.asarray(checkpoint["mean"], dtype=np.float32).reshape(1, 1, 6)
+            std = np.asarray(checkpoint["std"], dtype=np.float32).reshape(1, 1, 6)
+            _pnet_normalization = mean, std
+        return _pnet_normalization
 
 
 def b64_png(rgb_float):
@@ -120,6 +137,29 @@ def run_analysis(job_id, r: Req):
         job["status"], job["error"] = "error", f"{type(e).__name__}: {e}"
 
 
+def prepare_pnet_input(job_id, r: Req):
+    job = jobs[job_id]
+    try:
+        job["stage"] = "Downloading Sentinel-1/2 from Earth Engine"
+        chip = ci.fetch_sentinel_stack(r.lat, r.lon, r.start, r.end, ci.EE_PROJECT, r.zoom)
+        mean, std = get_pnet_normalization()
+        normalized = np.clip((chip - mean) / std, -10, 10)
+        tensor = np.ascontiguousarray(normalized.transpose(2, 0, 1)[None], dtype=np.float32)
+        preview = np.clip(chip[:, :, :3] * 3.2, 0, 1)
+
+        job["result"] = {
+            "input": base64.b64encode(tensor.tobytes()).decode("ascii"),
+            "shape": list(tensor.shape),
+            "preview": b64_png(preview),
+            "window": [r.start, r.end],
+            "lat": r.lat,
+            "lon": r.lon,
+        }
+        job["status"] = "ready"
+    except Exception as e:
+        job["status"], job["error"] = "error", f"{type(e).__name__}: {e}"
+
+
 @app.get("/api/haors")
 def haors():
     return HAORS
@@ -138,6 +178,46 @@ def analyze(r: Req):
     return {"job_id": jid}
 
 
+@app.post("/api/pnet/prepare")
+def prepare_pnet(r: Req):
+    now = time.time()
+    with _lock:
+        expired = [
+            jid for jid, value in jobs.items()
+            if value.get("kind") == "pnet"
+            and value.get("status") != "running"
+            and now - value.get("created_at", now) > 1800
+        ]
+        for jid in expired:
+            jobs.pop(jid, None)
+
+        jid = uuid.uuid4().hex[:10]
+        jobs[jid] = {
+            "kind": "pnet",
+            "created_at": now,
+            "status": "running",
+            "stage": "Queued",
+        }
+    pool.submit(prepare_pnet_input, jid, r)
+    return {"job_id": jid}
+
+
+@app.get("/api/pnet/jobs/{jid}")
+def pnet_job(jid: str):
+    job = jobs.get(jid)
+    if job is None or job.get("kind") != "pnet":
+        raise HTTPException(404, "Unknown PNet++ job")
+
+    if job["status"] == "ready":
+        with _lock:
+            result = job.pop("result", None)
+            job["status"] = "sent"
+        if result is not None:
+            return {"status": "ready", "result": result}
+
+    return {key: job[key] for key in ("status", "stage", "error") if key in job}
+
+
 @app.get("/api/jobs/{jid}")
 def job(jid: str):
     if jid not in jobs:
@@ -151,3 +231,8 @@ app.mount("/static", StaticFiles(directory=os.path.join(HERE, "static")), name="
 @app.get("/")
 def index():
     return FileResponse(os.path.join(HERE, "static", "index.html"))
+
+
+@app.get("/pnet")
+def pnet_page():
+    return FileResponse(os.path.join(HERE, "static", "pnet.html"))

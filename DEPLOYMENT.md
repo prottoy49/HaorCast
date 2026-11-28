@@ -129,6 +129,8 @@ https://haoracast.onrender.com
 
 Your app is now live! 🎉
 
+The separate PNet++ device test is available at `https://haoracast.onrender.com/pnet`. It asks visitors to opt in and choose CPU or WebGPU. The existing Render build/start commands and Earth Engine environment settings are unchanged; `build.sh` exports the browser ONNX model during deployment.
+
 ## 📊 Monitoring
 
 ### View Logs

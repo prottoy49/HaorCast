@@ -75,6 +75,7 @@ desktop.ini
 static/results/*.jpg
 static/results/*.png
 static/results/*.jpeg
+static/models/*.onnx
 
 # Keep the results directory but ignore contents
 !static/results/.gitkeep
